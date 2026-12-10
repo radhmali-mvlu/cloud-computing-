@@ -1,0 +1,129 @@
+package org.cloudbus.cloudsim.examples;
+
+import java.util.*;
+import org.cloudbus.cloudsim.*;
+import org.cloudbus.cloudsim.core.CloudSim;
+import org.cloudbus.cloudsim.provisioners.*;
+
+public class CloudDataCenterSimulation {
+
+    public static void main(String[] args) {
+
+        try {
+            // Step 1: Initialize CloudSim
+            CloudSim.init(1, Calendar.getInstance(), false);
+
+            // Step 2: Create Host
+            List<Pe> peList = new ArrayList<Pe>();
+
+            peList.add(new Pe(0, new PeProvisionerSimple(1000)));
+            peList.add(new Pe(1, new PeProvisionerSimple(1000)));
+
+            List<Host> hostList = new ArrayList<Host>();
+
+            Host host = new Host(
+                0,
+                new RamProvisionerSimple(4096),
+                new BwProvisionerSimple(10000),
+                1000000,
+                peList,
+                new VmSchedulerTimeShared(peList)
+            );
+
+            hostList.add(host);
+
+            // Step 3: Create Data Center
+            List<DatacenterCharacteristics> dummy =
+                new ArrayList<DatacenterCharacteristics>();
+
+            DatacenterCharacteristics characteristics =
+                new DatacenterCharacteristics(
+                    "x86", "Linux", "Xen",
+                    hostList, 10.0, 3.0, 0.05, 0.001, 0.0
+                );
+
+            Datacenter datacenter = new Datacenter(
+                "Datacenter_0",
+                characteristics,
+                new VmAllocationPolicySimple(hostList),
+                new LinkedList<Storage>(),
+                0
+            );
+
+            // Step 4: Create Broker
+            DatacenterBroker broker =
+                new DatacenterBroker("Broker");
+
+            int brokerId = broker.getId();
+
+            // Step 5: Create Virtual Machines
+            List<Vm> vmList = new ArrayList<Vm>();
+
+            for (int i = 0; i < 2; i++) {
+                Vm vm = new Vm(
+                    i, brokerId, 1000, 1,
+                    1024, 1000, 10000,
+                    "Xen", new CloudletSchedulerTimeShared()
+                );
+
+                vmList.add(vm);
+            }
+
+            broker.submitVmList(vmList);
+
+            // Step 6: Create Cloudlets
+            List<Cloudlet> cloudletList =
+                new ArrayList<Cloudlet>();
+
+            UtilizationModel utilizationModel =
+                new UtilizationModelFull();
+
+            for (int i = 0; i < 2; i++) {
+
+                Cloudlet cloudlet = new Cloudlet(
+                    i, 400000, 1, 300, 300,
+                    utilizationModel,
+                    utilizationModel,
+                    utilizationModel
+                );
+
+                cloudlet.setUserId(brokerId);
+                cloudlet.setVmId(i);
+                cloudletList.add(cloudlet);
+            }
+
+            broker.submitCloudletList(cloudletList);
+
+            // Step 7: Start Simulation
+            CloudSim.startSimulation();
+
+            List<Cloudlet> result =
+                broker.getCloudletReceivedList();
+
+            CloudSim.stopSimulation();
+
+            // Step 8: Display Results
+            System.out.println("========= OUTPUT =========");
+            System.out.println("Cloudlet ID\tStatus\tVM ID\tTime");
+
+            for (Cloudlet c : result) {
+
+                String status =
+                    c.getCloudletStatus() == Cloudlet.SUCCESS
+                    ? "SUCCESS" : "FAILED";
+
+                System.out.println(
+                    c.getCloudletId() + "\t" +
+                    status + "\t" +
+                    c.getVmId() + "\t" +
+                    c.getActualCPUTime()
+                );
+            }
+
+            System.out.println("Data Center Simulation Completed.");
+
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+}
